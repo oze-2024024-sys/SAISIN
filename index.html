@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ウスバサイシン自生地・環境調査マップ</title>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <style>
+    :root {
+      --primary: #2e6f40;
+      --primary-dark: #1e4d2b;
+      --accent: #e67e22;
+      --bg: #f4f7f5;
+      --card: #ffffff;
+      --text: #222222;
+      --sub: #666666;
+      --border: #dce3de;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      z-index: 1000;
+    }
+    header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      background: rgba(255,255,255,0.22);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-sm {
+      background: #fff;
+      color: var(--primary-dark);
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-sm:active { opacity: 0.8; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: none;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--sub);
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: #f0f6f2;
+    }
+
+    /* Main Content */
+    .view {
+      flex: 1;
+      display: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* Map View */
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .map-hint {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.92);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      z-index: 500;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .gps-fab {
+      position: absolute;
+      bottom: 22px;
+      right: 16px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 30px;
+      padding: 14px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+      z-index: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .gps-fab:active { transform: scale(0.97); }
+
+    /* List View */
+    #listView {
+      overflow-y: auto;
+      padding: 12px;
+    }
+    .search-box {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .record-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .record-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: var(--sub);
+    }
+    .record-body {
+      display: flex;
+      gap: 10px;
+    }
+    .record-thumb {
+      width: 76px;
+      height: 76px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #eee;
+      flex-shrink: 0;
+    }
+    .record-info { flex: 1; font-size: 13px; line-height: 1.5; }
+    .record-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 4px 0;
+    }
+    .tag {
+      background: #e6f2ea;
+      color: var(--primary-dark);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .card-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 8px;
+      border-top: 1px solid #f0f0f0;
+      padding-top: 8px;
+    }
+    .btn-link {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-danger { color: #c0392b; border-color: #f5b7b1; }
+
+    /* Modal Form */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 2000;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 600px;
+      max-height: 92dvh;
+      border-radius: 16px 16px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUp 0.2s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(40px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .modal-header {
+      padding: 14px 16px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h2 { font-size: 16px; }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 22px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--primary-dark);
+    }
+    .form-row {
+      display: flex;
+      gap: 8px;
+    }
+    .form-row > div { flex: 1; }
+    input[type="text"], input[type="number"], input[type="datetime-local"], textarea, select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      background: #fafafa;
+    }
+    .chip-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .chip {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      font-size: 12px;
+      background: #fff;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip.selected {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 700;
+    }
+    .photo-preview {
+      width: 100%;
+      max-height: 180px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-top: 8px;
+      display: none;
+    }
+    .submit-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 14px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .custom-pin {
+      background: var(--primary);
+      border: 2px solid #fff;
+      border-radius: 50%;
+      width: 24px !important;
+      height: 24px !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 13px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌿 ウスバサイシン調査 <span class="badge" id="countBadge">0件</span></h1>
+  <div class="header-actions">
+    <button class="btn-sm" onclick="exportCSV()">📥 CSV出力</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tabMap" onclick="switchTab('map')">🗺️ マップ記録</button>
+  <button class="tab-btn" id="tabList" onclick="switchTab('list')">📋 記録一覧</button>
+</div>
+
+<!-- Map View -->
+<div class="view active" id="mapView">
+  <div class="map-hint">地図タップ または 右下ボタンで地点登録</div>
+  <div id="map"></div>
+  <button class="gps-fab" id="gpsBtn" onclick="recordCurrentLocation()">📍 現在地にピン打ち</button>
+</div>
+
+<!-- List View -->
+<div class="view" id="listView">
+  <input type="text" class="search-box" id="searchInput" placeholder="周辺樹種・メモ・状況で検索..." oninput="renderList()">
+  <div id="recordsContainer"></div>
+</div>
+
+<!-- Input / Edit Modal -->
+<div class="modal-overlay" id="formModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">🌱 発見地点・環境の記録</h2>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editId">
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>緯度 (Lat)</label>
+          <input type="number" step="any" id="latInput" required>
+        </div>
+        <div class="form-group">
+          <label>経度 (Lng)</label>
+          <input type="number" step="any" id="lngInput" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>調査日時</label>
+        <input type="datetime-local" id="dateInput">
+      </div>
+
+      <div class="form-group">
+        <label>周辺樹種（タップで複数選択 / 追加入力可）</label>
+        <div class="chip-container" id="treeChips">
+          <span class="chip" onclick="toggleTree(this, 'ブナ')">ブナ</span>
+          <span class="chip" onclick="toggleTree(this, 'ミズナラ')">ミズナラ</span>
+          <span class="chip" onclick="toggleTree(this, 'コナラ')">コナラ</span>
+          <span class="chip" onclick="toggleTree(this, 'カエデ類')">カエデ類</span>
+          <span class="chip" onclick="toggleTree(this, 'クリ')">クリ</span>
+          <span class="chip" onclick="toggleTree(this, 'トチノキ')">トチノキ</span>
+          <span class="chip" onclick="toggleTree(this, 'スギ')">スギ</span>
+          <span class="chip" onclick="toggleTree(this, 'ヒノキ')">ヒノキ</span>
+          <span class="chip" onclick="toggleTree(this, 'カラマツ')">カラマツ</span>
+        </div>
+        <input type="text" id="treesInput" placeholder="例：ブナ, ミズナラ, クロモジ">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>ササの高さ (cm)</label>
+          <input type="number" id="sasaHeightInput" placeholder="例: 80" min="0">
+          <div class="chip-container" style="margin-top:6px;">
+            <span class="chip" onclick="setVal('sasaHeightInput', 0)">なし(0)</span>
+            <span class="chip" onclick="setVal('sasaHeightInput', 30)">30</span>
+            <span class="chip" onclick="setVal('sasaHeightInput', 60)">60</span>
+            <span class="chip" onclick="setVal('sasaHeightInput', 100)">100</span>
+            <span class="chip" onclick="setVal('sasaHeightInput', 150)">150</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>ササの被度 (% / 階級)</label>
+          <input type="text" id="sasaCoverInput" placeholder="例: 40% または 3">
+          <div class="chip-container" style="margin-top:6px;">
+            <span class="chip" onclick="setVal('sasaCoverInput', '0% (なし)')">0%</span>
+            <span class="chip" onclick="setVal('sasaCoverInput', '10%未満 (+〜1)')">10%未満</span>
+            <span class="chip" onclick="setVal('sasaCoverInput', '10〜25% (2)')">10-25%</span>
+            <span class="chip" onclick="setVal('sasaCoverInput', '25〜50% (3)')">25-50%</span>
+            <span class="chip" onclick="setVal('sasaCoverInput', '50〜75% (4)')">50-75%</span>
+            <span class="chip" onclick="setVal('sasaCoverInput', '75%以上 (5)')">75%以上</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>確認株数</label>
+          <input type="number" id="countInput" placeholder="例: 5" min="1" value="1">
+        </div>
+        <div class="form-group">
+          <label>生育・開花状況</label>
+          <select id="statusInput">
+            <option value="葉のみ">葉のみ</option>
+            <option value="つぼみ">つぼみ</option>
+            <option value="開花中">開花中</option>
+            <option value="結実・花後">結実・花後</option>
+            <option value="実生・幼株">実生・幼株</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>現地写真（カメラ撮影 / アルバム）</label>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" onchange="handleImageUpload(event)">
+        <img id="photoPreview" class="photo-preview" alt="プレビュー">
+      </div>
+
+      <div class="form-group">
+        <label>地形・環境メモ（傾斜、湿り気、その他気づいた点）</label>
+        <textarea id="notesInput" rows="2" placeholder="例：北向き緩斜面、沢沿いでやや湿潤、腐植質厚い"></textarea>
+      </div>
+
+      <button class="submit-btn" onclick="saveRecord()">💾 この内容で保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+  const STORAGE_KEY = 'usubasaishin_records_v1';
+  let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let map, markersLayer;
+  let currentPhotoData = '';
+
+  // Initialize Map (GSI Japan Standard Map + Aerial + OSM)
+  function initMap() {
+    const gsiStd = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>',
+      maxZoom: 18
+    });
+    const gsiPhoto = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>',
+      maxZoom: 18
+    });
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    });
+
+    const initialCenter = records.length > 0
+      ? [records[0].lat, records[0].lng]
+      : [36.68, 139.05];
+    const initialZoom = records.length > 0 ? 14 : 6;
+
+    map = L.map('map', {
+      center: initialCenter,
+      zoom: initialZoom,
+      layers: [gsiStd]
+    });
+
+    L.control.layers({
+      '地理院地図（標準）': gsiStd,
+      '航空写真': gsiPhoto,
+      'OpenStreetMap': osm
+    }).addTo(map);
+
+    markersLayer = L.layerGroup().addTo(map);
+
+    // Tap on map to add pin
+    map.on('click', function(e) {
+      openNewModal(e.latlng.lat, e.latlng.lng);
+    });
+
+    renderAll();
+  }
+
+  // Get Current GPS Location
+  function recordCurrentLocation() {
+    const btn = document.getElementById('gpsBtn');
+    if (!navigator.geolocation) {
+      alert('お使いの端末は位置情報に対応していません。地図をタップしてピンを立ててください。');
+      return;
+    }
+    btn.textContent = '📡 GPS取得中...';
+    btn.disabled = true;
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        btn.textContent = '📍 現在地にピン打ち';
+        btn.disabled = false;
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        map.setView([lat, lng], 16);
+        openNewModal(lat, lng);
+      },
+      (err) => {
+        btn.textContent = '📍 現在地にピン打ち';
+        btn.disabled = false;
+        alert('位置情報を取得できませんでした（スマホの位置情報許可を確認してください）。地図をタップして直接ピンを立てることもできます。');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }
+
+  function getNowLocalISO() {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    return now.toISOString().slice(0, 16);
+  }
+
+  function openNewModal(lat, lng) {
+    document.getElementById('modalTitle').textContent = '🌱 発見地点・環境の記録';
+    document.getElementById('editId').value = '';
+    document.getElementById('latInput').value = Number(lat).toFixed(6);
+    document.getElementById('lngInput').value = Number(lng).toFixed(6);
+    document.getElementById('dateInput').value = getNowLocalISO();
+    document.getElementById('treesInput').value = '';
+    document.getElementById('sasaHeightInput').value = '';
+    document.getElementById('sasaCoverInput').value = '';
+    document.getElementById('countInput').value = 1;
+    document.getElementById('statusInput').value = '葉のみ';
+    document.getElementById('notesInput').value = '';
+    document.getElementById('photoInput').value = '';
+    currentPhotoData = '';
+    const preview = document.getElementById('photoPreview');
+    preview.style.display = 'none';
+    preview.src = '';
+
+    document.querySelectorAll('#treeChips .chip').forEach(c => c.classList.remove('selected'));
+    document.getElementById('formModal').classList.add('open');
+  }
+
+  function openEditModal(id) {
+    const r = records.find(item => item.id === id);
+    if (!r) return;
+    document.getElementById('modalTitle').textContent = '✏️ 記録の編集';
+    document.getElementById('editId').value = r.id;
+    document.getElementById('latInput').value = r.lat;
+    document.getElementById('lngInput').value = r.lng;
+    document.getElementById('dateInput').value = r.date;
+    document.getElementById('treesInput').value = r.trees;
+    document.getElementById('sasaHeightInput').value = r.sasaHeight;
+    document.getElementById('sasaCoverInput').value = r.sasaCover;
+    document.getElementById('countInput').value = r.count;
+    document.getElementById('statusInput').value = r.status;
+    document.getElementById('notesInput').value = r.notes;
+    currentPhotoData = r.photo || '';
+
+    const preview = document.getElementById('photoPreview');
+    if (currentPhotoData) {
+      preview.src = currentPhotoData;
+      preview.style.display = 'block';
+    } else {
+      preview.style.display = 'none';
+    }
+
+    const selectedList = (r.trees || '').split(/[,、\s]+/);
+    document.querySelectorAll('#treeChips .chip').forEach(c => {
+      c.classList.toggle('selected', selectedList.includes(c.textContent));
+    });
+
+    document.getElementById('formModal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('formModal').classList.remove('open');
+  }
+
+  function toggleTree(el, treeName) {
+    el.classList.toggle('selected');
+    const input = document.getElementById('treesInput');
+    let list = input.value.split(/[,、]+/).map(s => s.trim()).filter(Boolean);
+    if (el.classList.contains('selected')) {
+      if (!list.includes(treeName)) list.push(treeName);
+    } else {
+      list = list.filter(item => item !== treeName);
+    }
+    input.value = list.join(', ');
+  }
+
+  function setVal(id, val) {
+    document.getElementById(id).value = val;
+  }
+
+  // Compress photo to fit localStorage safely
+  function handleImageUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const MAX_SIZE = 800;
+        let width = img.width;
+        let height = img.height;
+        if (width > height && width > MAX_SIZE) {
+          height *= MAX_SIZE / width;
+          width = MAX_SIZE;
+        } else if (height > MAX_SIZE) {
+          width *= MAX_SIZE / height;
+          height = MAX_SIZE;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        currentPhotoData = canvas.toDataURL('image/jpeg', 0.7);
+        const preview = document.getElementById('photoPreview');
+        preview.src = currentPhotoData;
+        preview.style.display = 'block';
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function saveRecord() {
+    const lat = parseFloat(document.getElementById('latInput').value);
+    const lng = parseFloat(document.getElementById('lngInput').value);
+    if (isNaN(lat) || isNaN(lng)) {
+      alert('緯度・経度を正しく入力してください');
+      return;
+    }
+
+    const editId = document.getElementById('editId').value;
+    const recordData = {
+      id: editId || 'rec_' + Date.now(),
+      lat,
+      lng,
+      date: document.getElementById('dateInput').value || getNowLocalISO(),
+      trees: document.getElementById('treesInput').value.trim(),
+      sasaHeight: document.getElementById('sasaHeightInput').value,
+      sasaCover: document.getElementById('sasaCoverInput').value.trim(),
+      count: document.getElementById('countInput').value || 1,
+      status: document.getElementById('statusInput').value,
+      notes: document.getElementById('notesInput').value.trim(),
+      photo: currentPhotoData
+    };
+
+    if (editId) {
+      const idx = records.findIndex(r => r.id === editId);
+      if (idx !== -1) records[idx] = recordData;
+    } else {
+      records.unshift(recordData);
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    } catch (e) {
+      alert('保存容量の上限に達しました。古い記録の写真を削除するかCSV出力してください。');
+      return;
+    }
+
+    closeModal();
+    renderAll();
+  }
+
+  function deleteRecord(id) {
+    if (!confirm('この記録を削除してもよろしいですか？')) return;
+    records = records.filter(r => r.id !== id);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    renderAll();
+  }
+
+  function renderAll() {
+    document.getElementById('countBadge').textContent = `${records.length}件`;
+    renderMarkers();
+    renderList();
+  }
+
+  function renderMarkers() {
+    markersLayer.clearLayers();
+    const icon = L.divIcon({
+      className: 'custom-pin',
+      html: '🌿',
+      iconSize: [26, 26],
+      iconAnchor: [13, 13]
+    });
+
+    records.forEach(r => {
+      const marker = L.marker([r.lat, r.lng], { icon });
+      const photoHtml = r.photo
+        ? `<img src="${r.photo}" style="width:100%;max-height:120px;object-fit:cover;border-radius:6px;margin:6px 0;">`
+        : '';
+      const popupHtml = `
+        <div style="min-width:200px;font-size:13px;line-height:1.4;">
+          <div style="font-size:11px;color:#666;">${r.date.replace('T', ' ')}</div>
+          <div style="font-weight:bold;color:#1e4d2b;margin:2px 0;">株数: ${r.count}株（${r.status}）</div>
+          ${photoHtml}
+          <div><b>周辺樹種:</b> ${r.trees || '未入力'}</div>
+          <div><b>ササ:</b> 高さ ${r.sasaHeight !== '' ? r.sasaHeight + 'cm' : '-'} / 被度 ${r.sasaCover || '-'}</div>
+          ${r.notes ? `<div style="margin-top:4px;color:#444;">📝 ${r.notes}</div>` : ''}
+          <div style="margin-top:8px;display:flex;gap:6px;">
+            <button onclick="openEditModal('${r.id}')" style="padding:3px 8px;font-size:11px;">編集</button>
+            <button onclick="deleteRecord('${r.id}')" style="padding:3px 8px;font-size:11px;color:#c0392b;">削除</button>
+          </div>
+        </div>
+      `;
+      marker.bindPopup(popupHtml);
+      markersLayer.addLayer(marker);
+    });
+  }
+
+  function renderList() {
+    const container = document.getElementById('recordsContainer');
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const filtered = records.filter(r =>
+      (r.trees || '').toLowerCase().includes(q) ||
+      (r.notes || '').toLowerCase().includes(q) ||
+      (r.status || '').toLowerCase().includes(q)
+    );
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<p style="text-align:center;color:#777;margin-top:30px;">記録がありません。<br>マップ画面から地点を登録してください。</p>';
+      return;
+    }
+
+    container.innerHTML = filtered.map(r => `
+      <div class="record-card">
+        <div class="record-header">
+          <span>📅 ${r.date.replace('T', ' ')}</span>
+          <span>📍 ${Number(r.lat).toFixed(4)}, ${Number(r.lng).toFixed(4)}</span>
+        </div>
+        <div class="record-body">
+          ${r.photo ? `<img src="${r.photo}" class="record-thumb" alt="写真">` : ''}
+          <div class="record-info">
+            <div><strong>${r.count}株</strong>（${r.status}）</div>
+            <div class="record-tags">
+              ${r.trees ? `<span class="tag">🌳 ${r.trees}</span>` : ''}
+              ${r.sasaHeight !== '' ? `<span class="tag">🎋 高さ ${r.sasaHeight}cm</span>` : ''}
+              ${r.sasaCover ? `<span class="tag">🌿 被度 ${r.sasaCover}</span>` : ''}
+            </div>
+            ${r.notes ? `<div style="color:#555;font-size:12px;">${r.notes}</div>` : ''}
+          </div>
+        </div>
+        <div class="card-actions">
+          <button class="btn-link" onclick="jumpToMap(${r.lat}, ${r.lng})">🗺️ 地図で見る</button>
+          <button class="btn-link" onclick="openEditModal('${r.id}')">✏️ 編集</button>
+          <button class="btn-link btn-danger" onclick="deleteRecord('${r.id}')">削除</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function jumpToMap(lat, lng) {
+    switchTab('map');
+    map.setView([lat, lng], 16);
+  }
+
+  function switchTab(tab) {
+    document.getElementById('tabMap').classList.toggle('active', tab === 'map');
+    document.getElementById('tabList').classList.toggle('active', tab === 'list');
+    document.getElementById('mapView').classList.toggle('active', tab === 'map');
+    document.getElementById('listView').classList.toggle('active', tab === 'list');
+    if (tab === 'map' && map) {
+      setTimeout(() => map.invalidateSize(), 100);
+    }
+  }
+
+  function exportCSV() {
+    if (records.length === 0) {
+      alert('出力する記録がまだありません。');
+      return;
+    }
+    const headers = ['調査日時', '緯度', '経度', '株数', '生育状況', '周辺樹種', 'ササの高さ(cm)', 'ササの被度', 'メモ'];
+    const rows = records.map(r => [
+      r.date.replace('T', ' '),
+      r.lat,
+      r.lng,
+      r.count,
+      r.status,
+      r.trees,
+      r.sasaHeight,
+      r.sasaCover,
+      r.notes
+    ].map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(','));
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `usubasaishin_survey_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  window.addEventListener('DOMContentLoaded', initMap);
+</script>
+</body>
+</html>
